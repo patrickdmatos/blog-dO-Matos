@@ -78,15 +78,35 @@ servidor com [tempest/highlight](https://github.com/tempestphp/highlight).
 ## Rodando localmente
 
 Requisitos: PHP 8.3+ (extensões `mbstring`, `intl`, `dom`, `xml`, `curl`,
-`tokenizer`, `fileinfo` e `openssl`) e Composer.
-Não precisa de Node nem de banco de dados.
+`tokenizer`, `fileinfo`, `openssl` e `pdo_sqlite`) e Composer.
+Não precisa de Node.
 
 ```bash
 composer install
 cp .env.example .env
 php artisan key:generate
-php artisan serve          # http://localhost:8000
+touch database/database.sqlite
+php artisan migrate
+php artisan blog:import    # importa posts e páginas iniciais para o SQLite
+php artisan blog:editor-hash   # gera o hash para BLOG_EDITOR_CODE_HASH no .env
+php artisan serve          # http://localhost:8000 (editor em /editor/unlock)
 ```
+
+> Use `SESSION_DRIVER=file` no `.env` para manter a sessão do editor entre
+> requisições. As rotas públicas continuam sem sessão ou cookies.
+
+## Editor e backup
+
+O editor (`/editor/unlock`) grava posts, tags e metadados de mídia no banco
+SQLite (`database/database.sqlite`) e salva imagens de capa em `public/images/posts`.
+O export estático (`php artisan blog:build`) é opcional e nunca inclui as rotas
+`/editor/*`.
+
+Em produção (Laravel dinâmico com disco gravável e HTTPS):
+- Faça backup periódico fora do repositório de `database/database.sqlite`
+  (ou use `sqlite3 database/database.sqlite ".backup ..."` para cópia consistente)
+  e da pasta `public/images/`.
+- Nunca versione `.env`, `database/*.sqlite` ou códigos de acesso.
 
 ### Ambiente sem sudo
 
