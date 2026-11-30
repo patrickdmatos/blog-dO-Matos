@@ -26,7 +26,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, intl, dom
+          extensions: mbstring, intl, dom, pdo_sqlite
           coverage: none
 
       - name: Cache do Composer
@@ -42,6 +42,13 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate
+
+      - name: Preparar banco SQLite
+        run: |
+          mkdir -p database
+          touch database/database.sqlite
+          php artisan migrate --force
+          php artisan blog:import
 
       - name: Testes
         run: php artisan test

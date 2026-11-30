@@ -49,4 +49,29 @@ class BuildStaticSiteTest extends TestCase
 
         $this->assertFileExists($this->output.'/posts/rascunho.html');
     }
+
+    public function test_build_nao_falha_quando_banco_sqlite_nao_existe(): void
+    {
+        $missingSqlite = sys_get_temp_dir().'/blog-missing-'.uniqid().'.sqlite';
+        $previousDefault = config('database.default');
+
+        config([
+            'database.connections.missing_sqlite' => [
+                'driver' => 'sqlite',
+                'database' => $missingSqlite,
+                'prefix' => '',
+            ],
+            'database.default' => 'missing_sqlite',
+        ]);
+
+        try {
+            $this->artisan('blog:build', ['--output' => $this->output])->assertSuccessful();
+
+            $this->assertFileExists($this->output.'/index.html');
+            $this->assertDirectoryDoesNotExist($this->output.'/editor');
+        } finally {
+            \Illuminate\Support\Facades\DB::purge('missing_sqlite');
+            config(['database.default' => $previousDefault]);
+        }
+    }
 }

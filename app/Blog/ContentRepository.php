@@ -9,7 +9,9 @@ use App\Models\Post as PostModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Lê posts e páginas do banco e os transforma em objetos Post prontos para
@@ -30,6 +32,10 @@ class ContentRepository
      */
     public function posts(?bool $includeDrafts = null): Collection
     {
+        if (! $this->hasTable('posts')) {
+            return collect();
+        }
+
         $includeDrafts ??= (bool) config('blog.show_drafts', false);
 
         $query = PostModel::query()->with('tags');
@@ -58,6 +64,10 @@ class ContentRepository
      */
     public function pages(?bool $includeDrafts = null): Collection
     {
+        if (! $this->hasTable('pages')) {
+            return collect();
+        }
+
         return PageModel::query()
             ->orderBy('slug')
             ->get()
@@ -277,5 +287,24 @@ class ContentRepository
         }
 
         return $missing;
+    }
+
+    /**
+     * Evita falha em checkout limpo antes de o banco SQLite existir/migrar.
+     */
+    private function hasTable(string $table): bool
+    {
+        try {
+            if (config('database.default') === 'sqlite') {
+                $database = (string) config('database.connections.sqlite.database');
+                if ($database !== ':memory:' && ! is_file($database)) {
+                    return false;
+                }
+            }
+
+            return Schema::hasTable($table);
+        } catch (Throwable) {
+            return false;
+        }
     }
 }
