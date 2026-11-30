@@ -15,5 +15,5 @@
         @endforeach
     </ul>
 @else
-    <p>Nenhum post publicado ainda.</p>
+    <p class="empty-state">Nenhum post publicado ainda.</p>
 @endif
