@@ -3,10 +3,13 @@
 namespace Tests;
 
 use App\Blog\ContentRepository;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 
 abstract class TestCase extends BaseTestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -20,6 +23,8 @@ abstract class TestCase extends BaseTestCase
             'blog.cache' => false,
             'blog.per_page' => 10,
         ]);
+
+        $this->artisan('blog:import')->assertSuccessful();
 
         $this->app->forgetInstance(ContentRepository::class);
     }

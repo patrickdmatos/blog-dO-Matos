@@ -4,25 +4,22 @@ namespace App\Blog;
 
 use App\Blog\Markdown\MarkdownRenderer;
 use App\Blog\Markdown\RenderedMarkdown;
+use App\Models\Page as PageModel;
+use App\Models\Post as PostModel;
 use Carbon\CarbonImmutable;
-use DateTimeInterface;
 use Illuminate\Contracts\Cache\Repository as Cache;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
-use Symfony\Component\Finder\Finder;
+use Throwable;
 
 /**
- * Lê os arquivos Markdown de content/ e os transforma em objetos Post.
- *
- * Não há banco de dados: o sistema de arquivos é a fonte da verdade.
- * Cada arquivo interpretado fica em cache, com chave baseada no caminho,
- * data de modificação e tamanho, então editar um .md invalida só ele.
+ * Lê posts e páginas do banco e os transforma em objetos Post prontos para
+ * as views. O banco é a fonte da verdade; não há leitura de arquivos .md
+ * em tempo de execução (a importação é feita pelo comando blog:import).
  */
 class ContentRepository
 {
-    /** @var array<string, Collection<int, Post>> */
-    private array $loaded = [];
-
     public function __construct(
         private readonly MarkdownRenderer $renderer,
         private readonly Cache $cache,
@@ -35,11 +32,23 @@ class ContentRepository
      */
     public function posts(?bool $includeDrafts = null): Collection
     {
+        if (! $this->hasTable('posts')) {
+            return collect();
+        }
+
         $includeDrafts ??= (bool) config('blog.show_drafts', false);
 
-        return $this->load('posts', dated: true)
-            ->when(! $includeDrafts, fn (Collection $posts) => $posts->reject(fn (Post $p) => $p->draft))
-            ->sortByDesc(fn (Post $p) => $p->date?->getTimestamp() ?? 0)
+        $query = PostModel::query()->with('tags');
+
+        if (! $includeDrafts) {
+            $query->published();
+        }
+
+        return $query
+            ->orderByDesc('published_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (PostModel $post) => $this->toPost($post))
             ->values();
     }
 
@@ -49,14 +58,20 @@ class ContentRepository
     }
 
     /**
+     * Páginas avulsas (ex.: "sobre").
+     *
      * @return Collection<int, Post>
      */
     public function pages(?bool $includeDrafts = null): Collection
     {
-        $includeDrafts ??= (bool) config('blog.show_drafts', false);
+        if (! $this->hasTable('pages')) {
+            return collect();
+        }
 
-        return $this->load('pages', dated: false)
-            ->when(! $includeDrafts, fn (Collection $pages) => $pages->reject(fn (Post $p) => $p->draft))
+        return PageModel::query()
+            ->orderBy('slug')
+            ->get()
+            ->map(fn (PageModel $page) => $this->toPage($page))
             ->values();
     }
 
@@ -121,9 +136,9 @@ class ContentRepository
         $warnings = [];
 
         foreach (['posts', 'pages'] as $type) {
-            foreach ($this->files($type) as $file) {
-                foreach ($this->renderFile($file)->imagesWithoutAlt as $src) {
-                    $warnings[] = sprintf('%s: imagem "%s" sem texto alternativo', $this->relative($file), $src);
+            foreach ($this->{$type}(true) as $item) {
+                foreach ($this->imagesWithoutAlt($item->html) as $src) {
+                    $warnings[] = sprintf('%s: imagem "%s" sem texto alternativo', $item->sourcePath, $src);
                 }
             }
         }
@@ -132,50 +147,113 @@ class ContentRepository
     }
 
     /**
-     * @return Collection<int, Post>
+     * Pré-visualização de um post ainda não salvo, com as mesmas regras de
+     * renderização do site. Não grava nada no banco.
+     *
+     * @param  array<string, mixed>  $data
      */
-    private function load(string $type, bool $dated): Collection
+    public function fromEditorData(array $data): Post
     {
-        if (isset($this->loaded[$type])) {
-            return $this->loaded[$type];
-        }
+        $doc = $this->renderer->render((string) ($data['body'] ?? ''));
+        $date = CarbonImmutable::createFromFormat(
+            '!Y-m-d',
+            (string) ($data['published_at'] ?? ''),
+            (string) config('app.timezone'),
+        ) ?: null;
 
-        $items = collect($this->files($type))
-            ->map(fn (string $file) => $this->makePost($file, $this->renderFile($file), $dated))
-            ->keyBy('slug') // slugs duplicados: o último vence
-            ->values();
+        $tags = is_array($data['tags'] ?? null)
+            ? $data['tags']
+            : explode(',', (string) ($data['tags'] ?? ''));
 
-        return $this->loaded[$type] = $items;
+        return new Post(
+            slug: Str::slug((string) ($data['slug'] ?? 'previa')),
+            title: (string) ($data['title'] ?? 'Pré-visualização'),
+            description: (string) ($data['description'] ?? Str::limit($doc->summary ?: $doc->plainText, 160)),
+            date: $date,
+            updated: null,
+            tags: array_values(array_filter(array_map('strval', $tags))),
+            draft: (bool) ($data['draft'] ?? false),
+            html: $doc->html,
+            toc: ($data['toc'] ?? true) ? $doc->toc : [],
+            readingTime: $this->readingTime($doc),
+            cover: filled($data['cover_path'] ?? null) ? (string) $data['cover_path'] : null,
+            coverAlt: filled($data['cover_alt'] ?? null) ? (string) $data['cover_alt'] : null,
+            sourcePath: 'preview',
+            meta: [],
+        );
     }
 
-    /**
-     * @return list<string>
-     */
-    private function files(string $type): array
+    private function toPost(PostModel $model): Post
     {
-        $path = config("blog.paths.{$type}");
+        $doc = $this->render((string) $model->body);
+        $date = $model->published_at !== null
+            ? CarbonImmutable::instance($model->published_at)
+            : null;
 
-        if (! $path || ! is_dir($path)) {
-            return [];
-        }
+        $updated = $model->updated_at !== null && $model->created_at !== null && $model->updated_at->gt($model->created_at)
+            ? CarbonImmutable::instance($model->updated_at)
+            : null;
 
-        $finder = Finder::create()->files()->in($path)->name(['*.md', '*.markdown'])->sortByName();
-
-        return array_values(array_map(fn ($f) => $f->getPathname(), iterator_to_array($finder, false)));
+        return new Post(
+            slug: $model->slug,
+            title: $model->title,
+            description: $model->description ?: Str::limit($doc->summary ?: $doc->plainText, 160),
+            date: $date,
+            updated: $updated,
+            tags: $model->tags->pluck('name')->values()->all(),
+            draft: (bool) $model->draft,
+            html: $doc->html,
+            toc: $model->toc ? $doc->toc : [],
+            readingTime: $this->readingTime($doc),
+            cover: $model->cover_path,
+            coverAlt: $model->cover_alt,
+            sourcePath: 'db:post:'.$model->slug,
+            meta: [],
+        );
     }
 
-    private function renderFile(string $file): RenderedMarkdown
+    private function toPage(PageModel $model): Post
+    {
+        $doc = $this->render((string) $model->body);
+
+        return new Post(
+            slug: $model->slug,
+            title: $model->title,
+            description: $model->description ?: Str::limit($doc->summary ?: $doc->plainText, 160),
+            date: null,
+            updated: null,
+            tags: [],
+            draft: false,
+            html: $doc->html,
+            toc: $doc->toc,
+            readingTime: $this->readingTime($doc),
+            cover: null,
+            coverAlt: null,
+            sourcePath: 'db:page:'.$model->slug,
+            meta: [],
+        );
+    }
+
+    private function readingTime(RenderedMarkdown $doc): int
+    {
+        $words = preg_match_all('/[\p{L}\p{N}]+/u', $doc->plainText);
+        $wpm = max(1, (int) config('blog.words_per_minute', 200));
+
+        return max(1, (int) ceil($words / $wpm));
+    }
+
+    private function render(string $body): RenderedMarkdown
     {
         if (! config('blog.cache', true)) {
-            return $this->renderer->render((string) file_get_contents($file));
+            return $this->renderer->render($body);
         }
 
-        $key = 'blog:md:v'.MarkdownRenderer::VERSION.':'.md5($file.'|'.filemtime($file).'|'.filesize($file));
+        $key = 'blog:md:v'.MarkdownRenderer::VERSION.':'.sha1($body);
 
-        // Guardamos arrays (não objetos) porque o cache do Laravel não
-        // desserializa classes por padrão.
-        $data = $this->cache->rememberForever($key, function () use ($file) {
-            $r = $this->renderer->render((string) file_get_contents($file));
+        // Arrays em vez de objetos: o cache do Laravel não desserializa
+        // classes por padrão.
+        $data = $this->cache->rememberForever($key, function () use ($body) {
+            $r = $this->renderer->render($body);
 
             return [
                 'frontMatter' => $r->frontMatter,
@@ -190,68 +268,43 @@ class ContentRepository
         return new RenderedMarkdown(...$data);
     }
 
-    private function makePost(string $file, RenderedMarkdown $doc, bool $dated): Post
+    /**
+     * @return list<string>
+     */
+    private function imagesWithoutAlt(string $html): array
     {
-        $meta = $doc->frontMatter;
-        $basename = pathinfo($file, PATHINFO_FILENAME);
-
-        // Arquivos podem seguir o padrão "2026-11-18-meu-post.md".
-        $fileDate = null;
-        if (preg_match('/^(\d{4}-\d{2}-\d{2})-(.+)$/', $basename, $m)) {
-            $fileDate = $m[1];
-            $basename = $m[2];
+        if (! preg_match_all('/<img\b[^>]*>/i', $html, $matches)) {
+            return [];
         }
 
-        $slug = Str::slug((string) ($meta['slug'] ?? $basename));
-        $title = (string) ($meta['title'] ?? Str::headline($basename));
+        $missing = [];
 
-        $date = $this->parseDate($meta['date'] ?? $fileDate);
-        if ($dated && $date === null) {
-            $date = CarbonImmutable::createFromTimestamp(filemtime($file));
+        foreach ($matches[0] as $tag) {
+            if (! preg_match('/\balt\s*=\s*(["\']).*?\1/is', $tag) || preg_match('/\balt\s*=\s*(["\'])\s*\1/is', $tag)) {
+                preg_match('/\bsrc\s*=\s*["\']([^"\']*)["\']/i', $tag, $src);
+                $missing[] = $src[1] ?? '';
+            }
         }
 
-        $tags = $meta['tags'] ?? [];
-        $tags = is_string($tags) ? array_map('trim', explode(',', $tags)) : (array) $tags;
-        $tags = array_values(array_filter(array_map('strval', $tags)));
-
-        // Sem description no front matter, usa o primeiro parágrafo.
-        $description = (string) ($meta['description'] ?? Str::limit($doc->summary ?: $doc->plainText, 160));
-
-        $words = preg_match_all('/[\p{L}\p{N}]+/u', $doc->plainText);
-        $wpm = max(1, (int) config('blog.words_per_minute', 200));
-
-        return new Post(
-            slug: $slug,
-            title: $title,
-            description: $description,
-            date: $date,
-            updated: $this->parseDate($meta['updated'] ?? null),
-            tags: $tags,
-            draft: (bool) ($meta['draft'] ?? false),
-            html: $doc->html,
-            toc: ($meta['toc'] ?? true) ? $doc->toc : [],
-            readingTime: max(1, (int) ceil($words / $wpm)),
-            cover: isset($meta['cover']) ? (string) $meta['cover'] : null,
-            coverAlt: isset($meta['cover_alt']) ? (string) $meta['cover_alt'] : null,
-            sourcePath: $this->relative($file),
-            meta: $meta,
-        );
+        return $missing;
     }
 
-    private function parseDate(mixed $value): ?CarbonImmutable
+    /**
+     * Evita falha em checkout limpo antes de o banco SQLite existir/migrar.
+     */
+    private function hasTable(string $table): bool
     {
-        return match (true) {
-            $value === null, $value === '' => null,
-            // O parser YAML transforma datas (2026-11-18) em timestamp.
-            // Mantemos o "horário de parede" (00:00) no fuso da aplicação.
-            is_int($value) => CarbonImmutable::createFromTimestampUTC($value)->shiftTimezone(config('app.timezone')),
-            $value instanceof DateTimeInterface => CarbonImmutable::instance($value),
-            default => rescue(fn () => CarbonImmutable::parse((string) $value), null, false),
-        };
-    }
+        try {
+            if (config('database.default') === 'sqlite') {
+                $database = (string) config('database.connections.sqlite.database');
+                if ($database !== ':memory:' && ! is_file($database)) {
+                    return false;
+                }
+            }
 
-    private function relative(string $file): string
-    {
-        return ltrim(Str::after(str_replace('\\', '/', $file), str_replace('\\', '/', base_path())), '/');
+            return Schema::hasTable($table);
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

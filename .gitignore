@@ -30,6 +30,13 @@ Homestead.json
 .phpactor.json
 auth.json
 
+# Banco SQLite local e backups (nunca versionar conteúdo/credenciais)
+/database/*.sqlite
+/database/*.sqlite-journal
+/database/*.sqlite-wal
+/database/*.sqlite-shm
+/database/backups/
+
 # Saída do build estático (Cloudflare Pages)
 /dist/
 .wrangler/

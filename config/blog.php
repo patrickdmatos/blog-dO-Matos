@@ -45,8 +45,39 @@ return [
     // O build estático nunca publica rascunhos.
     'show_drafts' => (bool) env('BLOG_SHOW_DRAFTS', false),
 
-    // Cache do conteúdo já interpretado (invalida sozinho quando um .md muda).
+    // Cache do conteúdo já interpretado (invalida sozinho quando o corpo
+    // do post muda).
     'cache' => (bool) env('BLOG_CACHE', true),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Editor de posts
+    |--------------------------------------------------------------------------
+    |
+    | O editor é protegido por um código único. Apenas o hash bcrypt fica no
+    | repositório (BLOG_EDITOR_CODE_HASH no .env); o código em si nunca é
+    | gravado no git. A permissão "write" dá controle total sobre o conteúdo
+    | publicado.
+    |
+    */
+
+    'editor' => [
+        'code_hash' => env('BLOG_EDITOR_CODE_HASH'),
+        'session_key' => 'blog_editor',
+        'idle_minutes' => (int) env('BLOG_EDITOR_IDLE_MINUTES', 30),
+        'attempts_per_minute' => (int) env('BLOG_EDITOR_ATTEMPTS_PER_MINUTE', 5),
+        'lockout_minutes' => (int) env('BLOG_EDITOR_LOCKOUT_MINUTES', 15),
+        'max_body_kb' => (int) env('BLOG_EDITOR_MAX_BODY_KB', 200),
+        'max_upload_kb' => (int) env('BLOG_EDITOR_MAX_UPLOAD_KB', 5120),
+    ],
+
+    // Imagens de capa enviadas pelo editor. O diretório precisa ser gravável
+    // pelo usuário do PHP (por padrão, public/images/posts).
+    'media' => [
+        'directory' => env('BLOG_MEDIA_DIRECTORY', public_path('images/posts')),
+        'url_prefix' => rtrim(env('BLOG_MEDIA_URL_PREFIX', '/images/posts'), '/'),
+    ],
+
 
     /*
     |--------------------------------------------------------------------------

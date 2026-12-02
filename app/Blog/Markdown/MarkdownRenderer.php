@@ -31,15 +31,20 @@ use League\CommonMark\Node\StringContainerHelper;
 final class MarkdownRenderer
 {
     // Incremente ao mudar a configuração do parser: invalida o cache.
-    public const VERSION = 1;
+    public const VERSION = 2;
 
     private MarkdownConverter $converter;
 
+    private HtmlSanitizer $sanitizer;
+
     public function __construct(?string $siteHost = null)
     {
+        $this->sanitizer = new HtmlSanitizer;
+
         $environment = new Environment([
-            // O conteúdo vem do próprio repositório, então HTML embutido é
-            // permitido (útil para <figure>, <details>, embeds etc.).
+            // HTML embutido é permitido (útil para <figure>, <details> etc.),
+            // mas o resultado passa por HtmlSanitizer antes de ser exibido.
+            // Isso vale também para o conteúdo escrito no editor.
             'html_input' => 'allow',
             'allow_unsafe_links' => false,
             'slug_normalizer' => [
@@ -106,7 +111,7 @@ final class MarkdownRenderer
             : [];
 
         $document = $result->getDocument();
-        $html = trim($result->getContent());
+        $html = $this->sanitizer->sanitize(trim($result->getContent()));
 
         return new RenderedMarkdown(
             frontMatter: is_array($frontMatter) ? $frontMatter : [],
