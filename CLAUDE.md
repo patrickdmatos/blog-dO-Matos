@@ -2,7 +2,7 @@
 
 Blog pessoal pt-BR. Laravel 13 / PHP ^8.3. Conteúdo em Markdown no SQLite; publicado como HTML estático no Cloudflare Pages. Sem Node, sem JS no site, sem build de assets.
 
-Idioma: código em inglês; comentários, mensagens de validação, views e commits em **português (pt-BR)**. Siga isso.
+Idioma: código ,comentários, mensagens de validação, views e commits em **em inglês**;contéudo do site em **português (pt-BR)**. Siga isso.
 
 ## Modelo mental (leia primeiro)
 - **Banco SQLite = fonte da verdade.** O site NÃO lê `content/*.md` em runtime. `content/` só alimenta `php artisan blog:import` (idempotente, `updateOrCreate` por slug; sobrescreve edições do editor; não apaga).
@@ -30,9 +30,9 @@ Idioma: código em inglês; comentários, mensagens de validação, views e comm
 | Import `.md`→DB | `app/Console/Commands/ImportContent.php` |
 | Export estático + `_headers` | `app/Console/Commands/BuildStaticSite.php` |
 | Views públicas | `resources/views/blog/*.blade.php` (index, show, tag, tags, page, feed, sitemap) |
-| Layout/partials | `resources/views/components/{layout,post-list,post-meta,tag-list}.blade.php` |
+| Layout (rail, main, side, statusbar) / partials | `resources/views/components/{layout,post-list,post-meta,tag-list}.blade.php` |
 | Views do editor | `resources/views/editor/**` |
-| CSS único (~20 KB, sem build; dark mode, reduced-motion, forced-colors) | `public/css/app.css` |
+| CSS único (sem build). Tema escuro retro-futurista (Cowboy Bebop). **Regra: nenhum gap > 1px entre blocos** (grade com `gap:1px` sobre fundo `--line`; painéis colados). Abas de navegação na lateral esquerda (`.rail`), sem barra superior; no celular viram barra inferior | `public/css/app.css` |
 | Migrations | `database/migrations/2026_11_30_00000{1..5}_*` (posts, pages, tags, post_tag, media) |
 | CI/CD | `.github/workflows/deploy.yml`; `wrangler.toml` |
 
