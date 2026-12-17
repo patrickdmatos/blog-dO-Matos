@@ -1,85 +1,20 @@
 # Blog do Matos
 
-Blog em **Laravel 13** cujo conteúdo é escrito em **Markdown** e publicado como
-**site estático no Cloudflare Pages**.
+Blog pessoal em **Laravel 13**: os posts são escritos em **Markdown**, guardados
+em **SQLite** e publicados como **site estático no Cloudflare Pages**.
 
-- **Dinâmico para escrever:** em desenvolvimento o Laravel lê os `.md` a cada
-  requisição. Salvou o arquivo, atualizou a página.
-- **Leve para publicar:** `php artisan blog:build` renderiza todas as rotas com
-  as mesmas views Blade e gera HTML puro em `dist/`. Em produção não roda PHP,
-  não há banco de dados, sessão, cookies nem JavaScript.
-- **Acessível:** HTML semântico, link "pular para o conteúdo", foco visível,
-  contraste AA, modo escuro automático, `prefers-reduced-motion`,
-  alto contraste do Windows, blocos de código navegáveis pelo teclado e aviso
-  no build para imagens sem texto alternativo.
+- **Escrita:** por um editor web protegido por código ou por arquivos `.md` importados.
+- **Publicação:** `php artisan blog:build` gera HTML puro em `dist/`. O site
+  publicado não usa PHP, banco, cookies nem JavaScript.
+- **Acessibilidade:** HTML semântico, link "pular para o conteúdo", modo escuro
+  automático, suporte a `prefers-reduced-motion` e a alto contraste, e aviso no
+  build para imagens sem texto alternativo.
 
-## Como funciona
+## Início rápido
 
-```text
-content/posts/*.md ─┐                          ┌─► php artisan serve  (dev, dinâmico)
-content/pages/*.md ─┼─► ContentRepository ─► Blade
-                    │   (CommonMark + YAML)    └─► php artisan blog:build ─► dist/ ─► Cloudflare Pages
-```
-
-| Peça | Arquivo |
-| --- | --- |
-| Configuração do blog | [config/blog.php](config/blog.php) |
-| Markdown → HTML (GFM, notas, âncoras, realce de código) | [app/Blog/Markdown/MarkdownRenderer.php](app/Blog/Markdown/MarkdownRenderer.php) |
-| Leitura dos arquivos, slugs, datas, tags, cache | [app/Blog/ContentRepository.php](app/Blog/ContentRepository.php) |
-| Rotas | [routes/web.php](routes/web.php) |
-| Controller | [app/Http/Controllers/BlogController.php](app/Http/Controllers/BlogController.php) |
-| Views | [resources/views](resources/views) |
-| CSS (sem build, ~10 KB) | [public/css/app.css](public/css/app.css) |
-| Export estático | [app/Console/Commands/BuildStaticSite.php](app/Console/Commands/BuildStaticSite.php) |
-
-### Rotas
-
-| URL | Conteúdo | Arquivo gerado |
-| --- | --- | --- |
-| `/` e `/pagina/{n}` | lista de posts | `index.html`, `pagina/2.html` |
-| `/posts/{slug}` | post | `posts/{slug}.html` |
-| `/tags`, `/tags/{tag}` | tags | `tags.html`, `tags/{tag}.html` |
-| `/{slug}` | página de `content/pages` | `{slug}.html` |
-| `/feed.xml`, `/sitemap.xml`, `/robots.txt` | Atom, sitemap, robots | idem |
-| qualquer outra | 404 | `404.html` |
-
-O Cloudflare Pages serve `posts/ola.html` em `/posts/ola`, então as URLs do
-site estático são as mesmas do modo dinâmico.
-
-## Escrevendo
-
-Crie `content/posts/AAAA-MM-DD-slug.md`:
-
-```markdown
----
-title: Meu post
-description: Resumo para listagem, feed e redes sociais.   # opcional
-date: 2026-11-18          # opcional se estiver no nome do arquivo
-updated: 2026-11-20       # opcional
-tags: [laravel, php]
-draft: true               # rascunho: não é publicado
-cover: /images/capa.jpg   # opcional (coloque em public/images)
-cover_alt: Descrição da capa
-toc: false                # opcional: esconde o sumário
-slug: outro-slug          # opcional
----
-
-Texto em **Markdown**.
-```
-
-Sem `description`, o primeiro parágrafo vira o resumo. O sumário aparece quando
-o post tem 3 ou mais títulos `##`/`###`.
-
-Recursos suportados: GFM (tabelas, listas de tarefa, riscado, autolink), notas
-de rodapé, listas de definição, atributos (`{.callout}`), HTML embutido
-(`<details>`, `<figure>`…), âncoras nos títulos e realce de sintaxe feito no
-servidor com [tempest/highlight](https://github.com/tempestphp/highlight).
-
-## Rodando localmente
-
-Requisitos: PHP 8.3+ (extensões `mbstring`, `intl`, `dom`, `xml`, `curl`,
-`tokenizer`, `fileinfo`, `openssl` e `pdo_sqlite`) e Composer.
-Não precisa de Node.
+Requisitos: **PHP 8.3+** e **Composer**. Não precisa de Node para desenvolver.
+Extensões do PHP: `mbstring`, `intl`, `dom`, `xml`, `curl`, `tokenizer`,
+`fileinfo`, `openssl` e `pdo_sqlite`.
 
 ```bash
 composer install
@@ -87,96 +22,210 @@ cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
 php artisan migrate
-php artisan blog:import    # importa posts e páginas iniciais para o SQLite
-php artisan blog:editor-hash   # gera o hash para BLOG_EDITOR_CODE_HASH no .env
-php artisan serve          # http://localhost:8000 (editor em /editor/unlock)
+php artisan blog:import    # carrega content/ no banco
+php artisan serve          # http://localhost:8000
 ```
 
-> Use `SESSION_DRIVER=file` no `.env` para manter a sessão do editor entre
-> requisições. As rotas públicas continuam sem sessão ou cookies.
+O `.env.example` já vem com `BLOG_SHOW_DRAFTS=true`, então os rascunhos aparecem
+localmente. Para usar o editor, [configure o código de acesso](#configurando-o-editor).
 
-## Editor e backup
+Sem PHP e sem acesso root? Veja [Instalação sem sudo](#instalação-sem-sudo).
 
-O editor (`/editor/unlock`) grava posts, tags e metadados de mídia no banco
-SQLite (`database/database.sqlite`) e salva imagens de capa em `public/images/posts`.
-O export estático (`php artisan blog:build`) é opcional e nunca inclui as rotas
-`/editor/*`.
+## Como funciona
 
-Em produção (Laravel dinâmico com disco gravável e HTTPS):
-- Faça backup periódico fora do repositório de `database/database.sqlite`
-  (ou use `sqlite3 database/database.sqlite ".backup ..."` para cópia consistente)
-  e da pasta `public/images/`.
-- Nunca versione `.env`, `database/*.sqlite` ou códigos de acesso.
+```text
+content/*.md ──► blog:import ──┐
+                               ├──► SQLite ──► Blade ──┬──► artisan serve (local)
+editor web (/editor) ──────────┘                       └──► blog:build ──► dist/ ──► Cloudflare Pages
+```
 
-### Ambiente sem sudo
+O **banco é a fonte da verdade**. O site não lê os arquivos `.md` diretamente:
+depois de alterar algo em `content/`, rode `php artisan blog:import` de novo.
 
-Em máquinas sem PHP instalado e sem acesso root, use o build estático do
-[static-php-cli](https://static-php.dev) (o build `bulk` já traz `intl`,
-`mbstring`, `dom`, `curl` e `tokenizer`) e o Composer em `~/.local`:
+| Parte | Onde |
+| --- | --- |
+| Configuração do blog | [config/blog.php](config/blog.php) |
+| Rotas | [routes/web.php](routes/web.php) |
+| Leitura do conteúdo no banco | [app/Blog/ContentRepository.php](app/Blog/ContentRepository.php) |
+| Markdown → HTML e sanitização | [app/Blog/Markdown](app/Blog/Markdown) |
+| Comandos `blog:import` e `blog:build` | [app/Console/Commands](app/Console/Commands) |
+| Editor | [app/Http/Controllers/Editor](app/Http/Controllers/Editor), [app/Editor/PostWriter.php](app/Editor/PostWriter.php) |
+| Views e CSS (sem etapa de build) | [resources/views](resources/views), [public/css/app.css](public/css/app.css) |
+| Testes | [tests](tests) |
+
+## Escrevendo
+
+### Pelo editor
+
+Acesse `/editor/unlock` e digite o código. O editor cria, edita, exclui e
+pré-visualiza posts, e envia imagens de capa para `public/images/posts`.
+As páginas avulsas, como `/sobre`, só são alteradas por arquivo.
+
+#### Configurando o editor
+
+Escolha um código e gere o hash dele:
+
+```bash
+php -r 'echo password_hash(trim(readline("Código: ")), PASSWORD_BCRYPT), PHP_EOL;'
+```
+
+Copie o resultado para o `.env`, entre aspas simples:
+
+```dotenv
+BLOG_EDITOR_CODE_HASH='$2y$...'
+```
+
+A sessão expira após 30 minutos sem uso, e tentativas erradas repetidas bloqueiam
+o IP temporariamente.
+
+### Por arquivos Markdown
+
+Crie `content/posts/AAAA-MM-DD-slug.md` e rode `php artisan blog:import`:
+
+```markdown
+---
+title: Meu post
+description: Resumo para listagem, feed e redes sociais.
+date: 2026-11-18
+tags: [laravel, php]
+draft: true
+cover: /images/capa.jpg
+cover_alt: Descrição da capa
+toc: false
+---
+
+Texto em **Markdown**.
+```
+
+| Campo | Se for omitido |
+| --- | --- |
+| `title` | gerado a partir do slug |
+| `description` | usa o início do primeiro parágrafo |
+| `date` | usa a data do nome do arquivo; sem nenhuma das duas, o post não é publicado |
+| `tags` | sem tags |
+| `draft` | `false` (publicado) |
+| `cover`, `cover_alt` | sem capa; coloque a imagem em `public/images` |
+| `toc` | `true`: mostra o sumário quando há 3 ou mais títulos `##`/`###` |
+
+O slug vem sempre do nome do arquivo. Páginas avulsas ficam em
+`content/pages/{slug}.md` e usam apenas `title` e `description`.
+
+Ao importar, lembre-se:
+
+- Um post com o mesmo slug é **sobrescrito**, inclusive as edições feitas pelo editor.
+- Apagar um `.md` não remove o post do banco.
+- Posts com data futura só aparecem em um build feito a partir dessa data.
+
+### Markdown suportado
+
+GFM (tabelas, listas de tarefas, riscado, links automáticos), notas de rodapé,
+listas de definição, atributos (`{.callout}`), âncoras nos títulos e realce de
+sintaxe no servidor. HTML como `<details>` e `<figure>` é aceito; scripts,
+iframes e URLs perigosas são removidos.
+
+## Comandos
+
+| Comando | O que faz |
+| --- | --- |
+| `php artisan serve` | servidor local |
+| `php artisan blog:import` | importa `content/` para o banco |
+| `php artisan blog:build` | gera o site em `dist/`, apagando o conteúdo anterior da pasta |
+| `php artisan test` | roda os testes, com banco em memória |
+| `vendor/bin/pint` | formata o código |
+| `php -S localhost:8080 -t dist` | pré-visualiza o site gerado |
+
+Opções do `blog:build`: `--url=https://...` (URL pública), `--output=pasta` e
+`--drafts` (inclui rascunhos). Sem `--drafts`, rascunhos nunca entram no build,
+mesmo com `BLOG_SHOW_DRAFTS=true`.
+
+## Configuração
+
+Principais variáveis do `.env`; a lista completa está em
+[config/blog.php](config/blog.php).
+
+| Variável | Uso |
+| --- | --- |
+| `BLOG_NAME`, `BLOG_DESCRIPTION`, `BLOG_AUTHOR` | identidade do blog |
+| `BLOG_URL` | URL pública usada em links canônicos, feed e sitemap |
+| `BLOG_PER_PAGE` | posts por página |
+| `BLOG_SHOW_DRAFTS` | mostra rascunhos no servidor local |
+| `BLOG_EDITOR_CODE_HASH` | hash do código de acesso ao editor |
+| `BLOG_EDITOR_IDLE_MINUTES` | tempo de expiração da sessão do editor (padrão: 30) |
+| `BLOG_EDITOR_MAX_UPLOAD_KB` | tamanho máximo das imagens (padrão: 5120); o `upload_max_filesize` do PHP também limita |
+
+## Publicando no Cloudflare Pages
+
+### Deploy manual
+
+Publica o conteúdo do **seu banco local**, incluindo os posts criados no editor.
+Requer Node e um projeto no Cloudflare Pages:
+
+```bash
+php artisan blog:build --url=https://seu-blog.com.br
+npx wrangler@4 pages deploy dist --project-name=blog-do-matos --branch=main
+```
+
+### Deploy pelo GitHub Actions
+
+O workflow [deploy.yml](.github/workflows/deploy.yml) roda os testes, gera o site
+e publica a cada push na `main`. Pull requests ganham uma URL de preview.
+
+O workflow prepara o banco (`migrate`) e importa o `content/` (`blog:import`)
+antes do build. Posts criados só pelo editor ficam no seu banco local e não
+chegam ao CI: para publicá-los, use o deploy manual.
+
+Para configurar:
+
+1. Na Cloudflare, crie um projeto Pages do tipo **Direct Upload**.
+2. Crie um API Token com a permissão **Cloudflare Pages: Edit**.
+3. No GitHub, em **Settings → Secrets and variables → Actions**, cadastre:
+
+   | Tipo | Nome | Valor |
+   | --- | --- | --- |
+   | Secret | `CLOUDFLARE_API_TOKEN` | token criado acima |
+   | Secret | `CLOUDFLARE_ACCOUNT_ID` | ID da conta |
+   | Variable | `BLOG_URL` | URL pública do blog |
+   | Variable | `CLOUDFLARE_PROJECT_NAME` | nome do projeto (padrão: `blog-do-matos`) |
+
+Sem o `CLOUDFLARE_API_TOKEN`, o workflow só roda os testes e o build.
+
+O build cria um `_headers` com cabeçalhos de segurança e cache. Para
+personalizá-lo, crie `public/_headers`.
+
+## Backup
+
+Os posts do editor existem apenas em `database/database.sqlite`, que não é
+versionado. Guarde fora do repositório uma cópia do banco e de `public/images/`:
+
+```bash
+sqlite3 database/database.sqlite ".backup '/caminho/do/backup/blog.sqlite'"
+```
+
+Nunca versione o `.env`, o banco ou o código de acesso.
+
+## Instalação sem sudo
+
+Em Linux x86_64, use o PHP estático do [static-php-cli](https://static-php.dev)
+e o Composer na sua pasta de usuário:
 
 ```bash
 mkdir -p ~/.local/php ~/.local/bin
 
-# PHP 8.3 estático (confira a versão mais recente em https://dl.static-php.dev/static-php-cli/bulk/)
+# Confira a versão mais recente em https://dl.static-php.dev/static-php-cli/bulk/
 curl -L -o /tmp/php.tar.gz \
   https://dl.static-php.dev/static-php-cli/bulk/php-8.3.32-cli-linux-x86_64.tar.gz
 tar -xzf /tmp/php.tar.gz -C ~/.local/php
 chmod +x ~/.local/php/php
 ln -sf ~/.local/php/php ~/.local/bin/php
 
-# Composer
 curl -L -o ~/.local/bin/composer https://getcomposer.org/composer-stable.phar
 chmod +x ~/.local/bin/composer
 
-# Garanta ~/.local/bin no PATH
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"   # adicione também ao seu ~/.bashrc
 php -v && composer --version
 ```
 
-Depois siga os comandos acima. Para validar tudo antes de um push:
-
-```bash
-php artisan test
-BLOG_SHOW_DRAFTS=false php artisan blog:build
-```
-
-Com `BLOG_SHOW_DRAFTS=true` no `.env`, os rascunhos aparecem localmente.
-
-```bash
-php artisan test                                       # testes
-php artisan blog:build --url=https://seu-blog.com.br   # gera dist/
-php -S localhost:8080 -t dist                          # pré-visualiza o estático
-```
-
-Opções do build: `--output=pasta`, `--url=https://...` e `--drafts`
-(inclui rascunhos, útil para pré-visualizações).
-
-## Publicando no Cloudflare Pages
-
-O build de imagem do Cloudflare Pages não tem PHP, então o site é gerado no
-**GitHub Actions** e enviado com o Wrangler
-([.github/workflows/deploy.yml](.github/workflows/deploy.yml)).
-
-1. No painel da Cloudflare: **Workers & Pages → Create → Pages → Direct Upload**,
-   e crie um projeto (ex.: `blog-do-matos`).
-2. Crie um API Token com a permissão **Cloudflare Pages: Edit**.
-3. No GitHub, em **Settings → Secrets and variables → Actions**:
-   - Secrets: `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`
-   - Variables: `BLOG_URL` (ex.: `https://blog.seudominio.com.br`) e
-     `CLOUDFLARE_PROJECT_NAME`
-4. Faça push na `main`. Cada PR também ganha uma URL de preview.
-
-Sem os segredos, o workflow só roda os testes e o build.
-
-Deploy manual (com o [Wrangler](https://developers.cloudflare.com/workers/wrangler/) instalado):
-
-```bash
-php artisan blog:build --url=https://seu-blog.com.br
-npx wrangler pages deploy dist --project-name=blog-do-matos
-```
-
-O build gera um `_headers` com cabeçalhos de segurança e cache longo para o
-CSS (versionado por hash). Para personalizá-lo, crie `public/_headers`.
+Depois, siga o [início rápido](#início-rápido).
 
 ## Licença
 
