@@ -25,9 +25,8 @@
     <link rel="icon" href="/favicon.ico" sizes="any">
     {{-- ?v=hash: permite cache "immutable" na Cloudflare sem servir CSS velho --}}
     <link rel="stylesheet" href="/css/app.css?v={{ substr(md5_file(public_path('css/app.css')), 0, 10) }}">
-    <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#0f2942" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0a1d30" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#0b0b0d">
 
     <meta property="og:site_name" content="{{ $blog['name'] }}">
     <meta property="og:locale" content="{{ str_replace('-', '_', $blog['locale']) }}">
@@ -49,67 +48,49 @@
 <body>
     <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 
-    <header class="site-header">
-        <div class="masthead">
-            <div class="container masthead__inner">
-                <a class="site-title" href="{{ route('home', absolute: false) }}" @if ($path === '/') aria-current="page" @endif>
-                    {{ $blog['name'] }}
-                </a>
-                <p class="site-tagline">{{ $blog['description'] }}</p>
-            </div>
-        </div>
-
-        <nav class="topnav" aria-label="Principal">
-            <div class="container">
-                <ul class="menu">
-                    @foreach ($blog['menu'] as $item)
-                        @php
-                            $href = isset($item['route']) ? route($item['route'], absolute: false) : $item['url'];
-                            $active = $href === '/' ? $path === '/' : str_starts_with($path, $href);
-                        @endphp
-                        <li><a href="{{ $href }}" @if ($active) aria-current="page" @endif>{{ $item['label'] }}</a></li>
-                    @endforeach
-                    <li class="menu__rss"><a href="{{ route('feed', absolute: false) }}">RSS</a></li>
-                </ul>
-            </div>
+    <div class="shell">
+        {{-- Abas de atalho coladas na lateral da tela (sem barra superior). --}}
+        <nav class="rail" aria-label="Principal">
+            <a class="rail__brand" href="{{ route('home', absolute: false) }}" @if ($path === '/') aria-current="page" @endif>{{ $blog['name'] }}</a>
+            <ul class="rail__tabs">
+                @foreach ($blog['menu'] as $item)
+                    @php
+                        $href = isset($item['route']) ? route($item['route'], absolute: false) : $item['url'];
+                        $active = $href === '/' ? $path === '/' : str_starts_with($path, $href);
+                    @endphp
+                    <li><a href="{{ $href }}" @if ($active) aria-current="page" @endif>{{ $item['label'] }}</a></li>
+                @endforeach
+                <li class="rail__rss"><a href="{{ route('feed', absolute: false) }}">RSS</a></li>
+            </ul>
         </nav>
-    </header>
 
-    <div class="layout container">
         <main id="conteudo" class="site-main" tabindex="-1">
             {{ $slot }}
         </main>
 
-        <aside class="sidebar" aria-label="Informações do blog">
-            <section class="widget widget--nav" aria-label="Navegação">
-                <details class="widget__details" open>
-                    <summary class="widget__title">Navegação</summary>
-                    <ul class="widget__links">
-                        @foreach ($blog['menu'] as $item)
-                            @php($href = isset($item['route']) ? route($item['route'], absolute: false) : $item['url'])
-                            <li><a href="{{ $href }}">{{ $item['label'] }}</a></li>
-                        @endforeach
-                    </ul>
-                </details>
+        <aside class="side" aria-label="Informações do blog">
+            <section class="panel" aria-labelledby="painel-sobre">
+                <h2 class="panel__title" id="painel-sobre">Transmissão</h2>
+                <div class="panel__body">
+                    <p>{{ $blog['description'] }}</p>
+                </div>
             </section>
 
-            <section class="widget widget--feed" aria-label="Assine">
-                <details class="widget__details" open>
-                    <summary class="widget__title">Assine</summary>
-                    <div class="widget__body">
-                        <p>Acompanhe os posts pelo seu leitor de feeds.</p>
-                        <p><a class="button" href="{{ route('feed', absolute: false) }}">Assinar o RSS</a></p>
-                    </div>
-                </details>
+            <section class="panel" aria-labelledby="painel-assine">
+                <h2 class="panel__title" id="painel-assine">Assine</h2>
+                <div class="panel__body">
+                    <p>Acompanhe os posts pelo seu leitor de feeds.</p>
+                    <p><a class="button" href="{{ route('feed', absolute: false) }}">Assinar o RSS</a></p>
+                </div>
             </section>
+
+            <div class="side__fill" aria-hidden="true"></div>
         </aside>
-    </div>
 
-    <footer class="site-footer">
-        <div class="container">
+        <footer class="statusbar">
             <p>&copy; {{ now()->year }} {{ $blog['author'] }} &middot; {{ $blog['name'] }}</p>
-            <p class="site-footer__note">Escrito em Markdown, servido pela Cloudflare. <a href="{{ route('feed', absolute: false) }}">RSS</a></p>
-        </div>
-    </footer>
+            <p>Escrito em Markdown. <a href="{{ route('feed', absolute: false) }}">RSS</a> &middot; See you, space cowboy…</p>
+        </footer>
+    </div>
 </body>
 </html>
