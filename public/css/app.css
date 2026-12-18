@@ -447,22 +447,39 @@ p, ul, ol, dl, blockquote, pre, table, figure { margin: 0 0 1.1em; }
 .post > .cover { padding: 0; }
 .cover img { display: block; width: 100%; max-height: 28rem; object-fit: cover; border: 0; }
 
-/* ---------- Sumário ---------- */
+/* ---------- Índice do post (3ª aba da coluna lateral) ---------- */
 
-.toc { background: var(--panel-2); font-size: .86rem; }
-.post > .toc { padding: 0; }
-.toc summary {
-    padding: .55rem 1rem;
-    color: var(--yellow);
-    cursor: pointer;
-    font-family: var(--font-display);
-    font-size: .74rem;
-    font-weight: 700;
-    letter-spacing: .18em;
-    text-transform: uppercase;
+html { scroll-behavior: smooth; }
+
+.panel--toc {
+    position: sticky;
+    top: 0;
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
-.toc ol { margin: 0; padding: .5rem 1rem .8rem 2.4rem; border-top: 1px solid var(--line); }
-.toc__item--h3 { margin-left: 1rem; list-style-type: "– "; }
+.panel--toc .panel__title { position: sticky; top: 0; z-index: 1; }
+
+.toc__list {
+    margin: 0;
+    padding: .5rem .9rem .8rem;
+    list-style: none;
+    font-size: .82rem;
+    line-height: 1.45;
+}
+.toc__list .toc__list { padding: 0 0 0 .8rem; border-left: 1px solid var(--line); margin-left: .25rem; }
+.toc__item > a {
+    display: block;
+    padding: .25rem .4rem;
+    color: var(--ink);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+}
+.toc__item--h1 > a { color: var(--yellow); font-weight: 700; text-transform: uppercase; }
+.toc__item--h2 > a { font-weight: 700; }
+.toc__item--h5 > a, .toc__item--h6 > a { color: var(--muted); }
+.toc__item > a:hover { background: var(--yellow); color: var(--on-accent); }
 
 /* ---------- Conteúdo do post (Markdown) ---------- */
 
@@ -495,7 +512,44 @@ p, ul, ol, dl, blockquote, pre, table, figure { margin: 0 0 1.1em; }
     background: var(--line);
 }
 
-.prose h2 { padding-bottom: .3rem; border-bottom: 1px solid var(--line); }
+.prose :is(h1, h2, h3, h4, h5, h6) {
+    width: fit-content;
+    max-width: calc(100% + .7em);
+    margin-inline: -.35em;
+    padding: .1em .35em;
+    scroll-margin-top: 1rem;
+}
+.prose h2 { border-bottom: 1px solid var(--line); }
+
+/*
+ * Destino de um link do índice (:target): o título pisca como um botão,
+ * invertendo as cores com um brilho claro atrás. Cada estado dura 350 ms
+ * (menos de 3 piscadas por segundo) e a sequência termina sozinha.
+ */
+.prose :is(h1, h2, h3, h4, h5, h6):target {
+    animation: target-blink 2.1s step-end 1;
+}
+@keyframes target-blink {
+    0%, 33.33%, 66.66% {
+        background: var(--yellow);
+        color: var(--on-accent);
+        box-shadow: 0 0 .5rem .1rem rgb(255 226 120 / .75), 0 0 1.6rem .3rem rgb(255 244 200 / .4);
+    }
+    16.66%, 50%, 83.33%, 100% {
+        background: transparent;
+        color: var(--ink);
+        box-shadow: none;
+    }
+}
+.prose :is(h1, h2, h3, h4, h5, h6):target .heading-anchor { color: inherit; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+    /* Sem piscar: só um destaque fixo no título de destino. */
+    .prose :is(h1, h2, h3, h4, h5, h6):target {
+        animation: none;
+        background: var(--yellow);
+        color: var(--on-accent);
+    }
+}
 
 .heading-anchor {
     margin-left: .4em;
@@ -503,8 +557,8 @@ p, ul, ol, dl, blockquote, pre, table, figure { margin: 0 0 1.1em; }
     text-decoration: none;
     opacity: 0;
 }
-h2:hover .heading-anchor, h3:hover .heading-anchor, h4:hover .heading-anchor,
-.heading-anchor:focus-visible { opacity: 1; }
+h1:hover .heading-anchor, h2:hover .heading-anchor, h3:hover .heading-anchor, h4:hover .heading-anchor,
+h5:hover .heading-anchor, h6:hover .heading-anchor, .heading-anchor:focus-visible { opacity: 1; }
 @media (hover: none) { .heading-anchor { opacity: .6; } }
 
 .prose table {
@@ -666,7 +720,7 @@ pre[data-lang]::before {
 
 @media print {
     body { background: #fff; color: #000; font-size: 12pt; }
-    body::after, .rail, .side, .statusbar, .post-nav, .pagination, .toc, .skip-link, .heading-anchor { display: none; }
+    body::after, .rail, .side, .statusbar, .post-nav, .pagination, .skip-link, .heading-anchor { display: none; }
     .shell, .site-main, .post { display: block; background: none; }
     .site-main > *, .post > * { background: none; padding: 0; }
     h1, h2, h3, h4, a { color: #000; }

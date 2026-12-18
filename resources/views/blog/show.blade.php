@@ -1,4 +1,4 @@
-<x-layout :title="$post->title" :description="$post->description" type="article" :image="$post->cover" :published="$post->date">
+<x-layout :title="$post->title" :description="$post->description" type="article" :image="$post->cover" :published="$post->date" :toc="$post->toc">
     <article class="post" aria-labelledby="titulo-post">
         <header class="page-header">
             <h1 id="titulo-post">{{ $post->title }}</h1>
@@ -13,19 +13,6 @@
             <figure class="cover">
                 <img src="{{ $post->cover }}" alt="{{ $post->coverAlt ?? '' }}" decoding="async">
             </figure>
-        @endif
-
-        @if (count($post->toc) >= 3)
-            <nav class="toc" aria-labelledby="toc-titulo">
-                <details open>
-                    <summary id="toc-titulo">Nesta página</summary>
-                    <ol>
-                        @foreach ($post->toc as $item)
-                            <li class="toc__item toc__item--h{{ $item['level'] }}"><a href="#{{ $item['id'] }}">{{ $item['text'] }}</a></li>
-                        @endforeach
-                    </ol>
-                </details>
-            </nav>
         @endif
 
         <div class="prose">

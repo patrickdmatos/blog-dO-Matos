@@ -27,10 +27,11 @@ Idioma: código ,comentários, mensagens de validação, views e commits em **em
 | Editor: gate de permissão e idle | `app/Http/Middleware/EnsureEditorAccess.php` |
 | Editor: validação / persistência | `app/Http/Requests/PostRequest.php`, `app/Editor/PostWriter.php` |
 | Models Eloquent | `app/Models/{Post,Page,Tag,Media}.php` (`Post::published()` scope; route key = `slug`) |
-| Import `.md`→DB | `app/Console/Commands/ImportContent.php` |
+| Import `.md`→DB / export DB→`.md` (inverso; só posts) | `app/Console/Commands/{Import,Export}Content.php` |
 | Export estático + `_headers` | `app/Console/Commands/BuildStaticSite.php` |
 | Views públicas | `resources/views/blog/*.blade.php` (index, show, tag, tags, page, feed, sitemap) |
-| Layout (rail, main, side, statusbar) / partials | `resources/views/components/{layout,post-list,post-meta,tag-list}.blade.php` |
+| Layout (rail, main, side, statusbar) / partials | `resources/views/components/{layout,post-list,post-meta,tag-list,toc-tree}.blade.php` |
+| Índice do post: painel lateral (3+ títulos h1–h6, respeita `toc`); árvore em `app/Blog/TocTree.php`; título de destino pisca via `:target` (CSS puro, 350 ms por estado, sem piscar em `prefers-reduced-motion`) | `layout.blade.php` (prop `toc`), `show.blade.php`, `public/css/app.css` |
 | Views do editor | `resources/views/editor/**` |
 | CSS único (sem build). Tema escuro retro-futurista (Cowboy Bebop). **Regra: nenhum gap > 1px entre blocos** (grade com `gap:1px` sobre fundo `--line`; painéis colados). Abas de navegação na lateral esquerda (`.rail`), sem barra superior; no celular viram barra inferior | `public/css/app.css` |
 | Migrations | `database/migrations/2026_11_30_00000{1..5}_*` (posts, pages, tags, post_tag, media) |
@@ -49,6 +50,7 @@ laravel/framework 13, league/commonmark 2.10 (extensões GFM, FrontMatter, Headi
 ## Comandos
 ```
 php artisan migrate && php artisan blog:import   # preparar banco (CI faz isso)
+php artisan blog:export [--slug= --output= --force]  # DB → content/posts/*.md
 php artisan serve                                # dev
 php artisan blog:build [--url= --output= --drafts]  # gera dist/ (apaga a pasta antes)
 php artisan test                                 # 34 testes, DB sqlite :memory:
@@ -70,4 +72,4 @@ Não existe comando de hash do editor. Gerar: `php -r 'echo password_hash("CODIG
 - CODEOWNERS exige aprovação do dono nos PRs; branch de trabalho `development`, principal `main`.
 
 ## Estado atual
-Único post em `content/posts` está `draft: true`; só a página `sobre` é publicada. Posts criados só no editor não chegam ao CI (banco não versionado) → deploy manual via `wrangler`. Detalhes de uso e deploy: `README.md`.
+Único post em `content/posts` está `draft: true`; só a página `sobre` é publicada. Posts criados só no editor não chegam ao CI (banco não versionado) → `php artisan blog:export --slug=X` gera o `.md` em `content/posts` para commitar (ou deploy manual via `wrangler`). Detalhes de uso e deploy: `README.md`.

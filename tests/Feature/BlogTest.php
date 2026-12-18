@@ -38,7 +38,8 @@ class BlogTest extends TestCase
             ->assertOk()
             ->assertSee('<h1 id="titulo-post">Primeiro post</h1>', false)
             ->assertSee('<time datetime="2026-01-10">10 de janeiro de 2026</time>', false)
-            ->assertSee('Nesta página')
+            ->assertSee('Índice')
+            ->assertSee('class="panel panel--toc"', false)
             ->assertSee('href="#configuracao-inicial"', false)
             ->assertSee('<meta property="og:type" content="article">', false)
             ->assertSee('href="/posts/segundo" rel="next"', false);

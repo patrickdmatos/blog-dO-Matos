@@ -70,4 +70,13 @@ class MarkdownRendererTest extends TestCase
 
         $this->assertStringNotContainsString('javascript:', $result->html);
     }
+
+    public function test_todos_os_niveis_de_titulo_ganham_id_e_entram_no_sumario(): void
+    {
+        $result = $this->renderer->render("# Um\n\n###### Seis\n\n##### Cinco");
+
+        $this->assertStringContainsString('<h1 id="um">', $result->html);
+        $this->assertStringContainsString('<h6 id="seis">', $result->html);
+        $this->assertSame([1, 6, 5], array_column($result->toc, 'level'));
+    }
 }
