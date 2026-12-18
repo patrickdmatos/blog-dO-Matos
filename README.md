@@ -61,6 +61,20 @@ Acesse `/editor/unlock` e digite o código. O editor cria, edita, exclui e
 pré-visualiza posts, e envia imagens de capa para `public/images/posts`.
 As páginas avulsas, como `/sobre`, só são alteradas por arquivo.
 
+#### Publicando um post do editor pelo CI
+
+Posts do editor ficam só no seu banco local. Para levá-los ao site pelo
+GitHub Actions, exporte-os para `content/posts` e versione:
+
+```bash
+php artisan blog:export --slug=meu-post   # ou sem --slug para exportar todos
+git add content/posts public/images       # public/images só se o post tiver capa
+```
+
+O arquivo gerado (`AAAA-MM-DD-slug.md`) é lido de volta pelo `blog:import`. Se o
+arquivo do post já existir, o comando o ignora; use `--force` para sobrescrevê-lo
+com a versão do banco.
+
 #### Configurando o editor
 
 Escolha um código e gere o hash dele:
@@ -105,7 +119,7 @@ Texto em **Markdown**.
 | `tags` | sem tags |
 | `draft` | `false` (publicado) |
 | `cover`, `cover_alt` | sem capa; coloque a imagem em `public/images` |
-| `toc` | `true`: mostra o sumário quando há 3 ou mais títulos `##`/`###` |
+| `toc` | `true`: mostra o painel "Índice" na lateral do post quando há 3 ou mais títulos (`#` a `######`); clicar num item leva ao título, que pisca |
 
 O slug vem sempre do nome do arquivo. Páginas avulsas ficam em
 `content/pages/{slug}.md` e usam apenas `title` e `description`.
@@ -129,6 +143,7 @@ iframes e URLs perigosas são removidos.
 | --- | --- |
 | `php artisan serve` | servidor local |
 | `php artisan blog:import` | importa `content/` para o banco |
+| `php artisan blog:export` | exporta posts do banco para `content/posts` (`--slug=`, `--output=`, `--force`) |
 | `php artisan blog:build` | gera o site em `dist/`, apagando o conteúdo anterior da pasta |
 | `php artisan test` | roda os testes, com banco em memória |
 | `vendor/bin/pint` | formata o código |
@@ -172,7 +187,8 @@ e publica a cada push na `main`. Pull requests ganham uma URL de preview.
 
 O workflow prepara o banco (`migrate`) e importa o `content/` (`blog:import`)
 antes do build. Posts criados só pelo editor ficam no seu banco local e não
-chegam ao CI: para publicá-los, use o deploy manual.
+chegam ao CI sozinhos: exporte-os com `php artisan blog:export` e versione os
+arquivos, ou use o deploy manual.
 
 Para configurar:
 

@@ -4,6 +4,7 @@
     'type' => 'website',
     'image' => null,
     'published' => null,
+    'toc' => [],
 ])
 @php
     $siteUrl = rtrim($blog['url'], '/');
@@ -83,6 +84,14 @@
                     <p><a class="button" href="{{ route('feed', absolute: false) }}">Assinar o RSS</a></p>
                 </div>
             </section>
+
+            {{-- Índice do post: aparece só quando a página informa os títulos. --}}
+            @if (count($toc) >= 3)
+                <nav class="panel panel--toc" aria-labelledby="painel-indice">
+                    <h2 class="panel__title" id="painel-indice">Índice</h2>
+                    <x-toc-tree :items="\App\Blog\TocTree::build($toc)" />
+                </nav>
+            @endif
 
             <div class="side__fill" aria-hidden="true"></div>
         </aside>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\ExportContent;
 use App\Console\Commands\ImportContent;
 use App\Http\Middleware\EnsureEditorAccess;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -14,6 +15,7 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([
+        ExportContent::class,
         ImportContent::class,
     ])
     ->withRouting(

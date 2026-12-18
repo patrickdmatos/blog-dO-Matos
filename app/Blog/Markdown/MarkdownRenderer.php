@@ -31,7 +31,7 @@ use League\CommonMark\Node\StringContainerHelper;
 final class MarkdownRenderer
 {
     // Incremente ao mudar a configuração do parser: invalida o cache.
-    public const VERSION = 2;
+    public const VERSION = 3;
 
     private MarkdownConverter $converter;
 
@@ -56,8 +56,8 @@ final class MarkdownRenderer
                 'id_prefix' => '',
                 'fragment_prefix' => '',
                 'insert' => 'after',
-                'min_heading_level' => 2,
-                'max_heading_level' => 4,
+                'min_heading_level' => 1,
+                'max_heading_level' => 6,
                 'symbol' => '#',
                 'title' => 'Link permanente para esta seção',
                 'html_class' => 'heading-anchor',
@@ -145,7 +145,7 @@ final class MarkdownRenderer
         $toc = [];
 
         foreach ($document->iterator() as $node) {
-            if (! $node instanceof Heading || $node->getLevel() < 2 || $node->getLevel() > 3) {
+            if (! $node instanceof Heading || $node->getLevel() < 1 || $node->getLevel() > 6) {
                 continue;
             }
 
