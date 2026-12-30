@@ -71,8 +71,17 @@ class BlogController extends Controller
 
     public function feed(): Response
     {
+        $posts = $this->content->posts();
+
+        // With blog.show_drafts (local/dev), drafts go first so they are
+        // never cut off by the entry limit. The sort is stable, so each group
+        // keeps its date order.
+        if (config('blog.show_drafts')) {
+            $posts = $posts->sortBy(fn ($post) => $post->draft ? 0 : 1)->values();
+        }
+
         return response()
-            ->view('blog.feed', ['posts' => $this->content->posts()->take(20)])
+            ->view('blog.feed', ['posts' => $posts->take(20)])
             ->header('Content-Type', 'application/atom+xml; charset=UTF-8');
     }
 
