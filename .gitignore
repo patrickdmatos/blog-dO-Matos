@@ -17,6 +17,8 @@ public_html/hot
 
 storage/*.key
 .env
+.env.*
+!.env.example
 Homestead.yaml
 Homestead.json
 /.vagrant
@@ -36,6 +38,15 @@ auth.json
 /database/*.sqlite-wal
 /database/*.sqlite-shm
 /database/backups/
+# Any stray SQLite file, wherever it lands (e.g. a relative DB_DATABASE
+# creating ./laravel at the project root).
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.db
+/laravel
 
 # Saída do build estático (Cloudflare Pages)
 /dist/

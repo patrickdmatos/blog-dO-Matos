@@ -10,12 +10,15 @@
     <author><name>{{ $blog['author'] }}</name></author>
 @foreach ($posts as $post)
     @php($url = $site.route('posts.show', $post->slug, false))
+    {{-- Drafts only reach the feed with blog.show_drafts (local/dev preview). --}}
     <entry>
-        <title>{{ $post->title }}</title>
+        <title>{{ $post->draft ? '[Rascunho] ' : '' }}{{ $post->title }}</title>
         <link href="{{ $url }}" rel="alternate" type="text/html"/>
         <id>{{ $url }}</id>
+@if ($post->date)
         <published>{{ $post->date->toAtomString() }}</published>
-        <updated>{{ $post->lastModified()->toAtomString() }}</updated>
+@endif
+        <updated>{{ ($post->lastModified() ?? now())->toAtomString() }}</updated>
         <summary>{{ $post->description }}</summary>
         <content type="html">{{ $post->html }}</content>
 @foreach ($post->tags as $tag)

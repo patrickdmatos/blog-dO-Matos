@@ -100,6 +100,20 @@ class BlogTest extends TestCase
         $this->get('/robots.txt')->assertOk()->assertSee('Sitemap: https://blog.test/sitemap.xml');
     }
 
+    public function test_feed_mostra_previa_de_rascunho_so_com_show_drafts(): void
+    {
+        $this->get('/feed.xml')->assertOk()->assertDontSee('Rascunho secreto');
+
+        config(['blog.show_drafts' => true]);
+        $this->app->forgetInstance(ContentRepository::class);
+
+        $xml = simplexml_load_string($this->get('/feed.xml')->assertOk()->getContent());
+        $this->assertSame('[Rascunho] Rascunho secreto', (string) $xml->entry[0]->title);
+        $this->assertSame('https://blog.test/posts/rascunho', (string) $xml->entry[0]->id);
+        $this->assertNotSame('', (string) $xml->entry[0]->updated);
+        $this->assertSame('Segundo post', (string) $xml->entry[1]->title);
+    }
+
     public function test_nenhuma_resposta_define_cookies(): void
     {
         $this->assertEmpty($this->get('/')->headers->getCookies());
